@@ -1,0 +1,134 @@
+{
+  "_comment": "GCP cluster configuration settings applied during job import. Edit this file to customise target workspace behaviour.",
+
+  "workspace_excludes": {
+    "_comment": "Regex patterns applied during staging. Objects/paths matching ANY pattern in each list are skipped.",
+    "path_patterns": [
+      "^/Users/svc-.*",
+      ".*\\.bak$",
+      "^/Shared/archive/.*",
+      ".*/\\_copy(/.*)?$",
+      ".*/\\_deployed(/.*)?$"
+    ],
+    "job_name_patterns": [
+      ".*\\[DEPRECATED\\].*",
+      "^test_.*"
+    ],
+    "cluster_name_patterns": []
+  },
+
+  "user_domain_mapping": {
+    "_comment": "Rename email domains globally. Key = source domain suffix, value = target domain. Applied AFTER user_id_mapping.",
+    "mynt.myntra.com": "myntra.com",
+    "oldcompany.com": "newcompany.com"
+  },
+
+  "user_id_mapping": {
+    "_comment": "Explicit source-to-target user remapping. Takes precedence over user_domain_mapping. Key = source email/ID, value = target email.",
+    "3000818416@mynt.myntra.com": "ashi.singhla@myntra.com",
+    "svc_account@oldcompany.com": "service@newcompany.com"
+  },
+
+  "gcp_attributes": {
+    "_comment": "GCP attributes injected into every cluster. availability is auto-mapped from azure_attributes (ON_DEMAND_AZURE→ON_DEMAND_GCP | SPOT_AZURE→PREEMPTIBLE_GCP | SPOT_WITH_FALLBACK_AZURE→SPOT_WITH_FALLBACK_GCP). Set here only as the default when Azure has no azure_attributes.",
+    "availability": "ON_DEMAND_GCP",
+    "first_on_demand": 1,
+
+    "local_ssd_count": "auto",
+    "_local_ssd_count_comment": "'auto' = inspect the Azure VM name: if it has 's' (Premium SSD) or 'd' (local NVMe temp disk) in the feature suffix, use local_ssd_count_ssd_default; otherwise 0. Set an explicit integer to override for all clusters.",
+    "local_ssd_count_ssd_default": 1,
+    "_local_ssd_count_ssd_default_comment": "Value used when local_ssd_count is 'auto' and the Azure VM supports SSD/local disk.",
+
+    "enable_elastic_disk": true,
+    "_enable_elastic_disk_comment": "Attach and auto-resize GCP persistent boot disk. Recommended true for all clusters. Set false to use a fixed-size boot disk.",
+
+    "zone_id": "auto"
+  },
+
+  "gcp_attributes_optional": {
+    "_comment": "Uncomment / set google_service_account if your cluster needs GCS access via a service account.",
+    "google_service_account": null,
+    "boot_disk_size": null
+  },
+
+  "fields_to_remove_from_cluster": [
+    "azure_attributes",
+    "aws_attributes",
+    "enable_elastic_disk",
+    "instance_profile_arn",
+    "ebs_volume_type",
+    "ebs_volume_count",
+    "ebs_volume_size",
+    "ebs_volume_iops",
+    "ebs_volume_throughput"
+  ],
+
+  "fields_to_remove_from_job": [
+    "created_time",
+    "run_as_user_name"
+  ],
+
+  "cluster_name_transforms": {
+    "_comment": "Applied to cluster_name and creator_user_name fields in every cluster spec.",
+    "replace_at_with": "_",
+    "remove_apostrophes": true,
+    "replace_spaces_with": "_"
+  },
+
+  "job_name_suffix": {
+    "_comment": "The migrate tool appends :::JOB_ID to job names.  Set strip_id_suffix=true to remove it.",
+    "strip_id_suffix": true,
+    "suffix_separator": ":::"
+  },
+
+  "schedule_behaviour": {
+    "_comment": "Imported jobs' schedules are set to PAUSED by default to avoid unintended runs in target.",
+    "set_pause_status": "PAUSED"
+  },
+
+  "email_notifications": {
+    "_comment": "Set clear_on_import=true to strip all email notification addresses from imported jobs.",
+    "clear_on_import": false
+  },
+
+  "job_import": {
+    "_comment": "Controls whether and how jobs/workflows are imported. Applied at both staging and import runtime.",
+
+    "enabled": true,
+    "_enabled_comment": "false = skip the entire job import step (migration_pipeline --keep-tasks import_jobs is NOT run). Staging transforms still apply unless the job is in skip_jobs.",
+
+    "skip_jobs": [],
+    "_skip_jobs_comment": "Exact job names to exclude from staging. These jobs are removed from the staged jobs.log and will NOT be imported. skip_jobs is overridden by force_recreate_jobs — a job in both lists will be force-recreated, not skipped.",
+
+    "force_recreate_jobs": [],
+    "_force_recreate_comment": "Exact job names to DELETE on the target workspace before importing, then re-create fresh from the export. (1) Job is kept in staged jobs.log. (2) It is deleted from the target by name just before migration_pipeline runs. (3) migration_pipeline creates it from scratch. Overrides skip_jobs."
+  },
+
+  "all_purpose_cluster_options": {
+    "_comment": "Options applied to all-purpose (interactive) cluster records during staging. Does NOT affect job clusters or instance pools.",
+
+    "remove_acls": false,
+    "_remove_acls_comment": "true = wipe access_control_list entries in acl_clusters.log to a clean slate (only built-in admins group kept).",
+
+    "remove_libraries": false,
+    "_remove_libraries_comment": "true = strip the 'libraries' array from every all-purpose cluster record.",
+
+    "remove_sas_tokens": true,
+    "_remove_sas_tokens_comment": "true = drop spark_conf keys that look like Azure SAS/account-key configs (*.azure.*, *.wasb.*, *.abfs.*, *.dfs.core.windows.net, *.blob.core.windows.net).",
+
+    "gcp_spark_config": {
+      "enabled": true,
+      "_enabled_comment": "Master toggle for GCP spark config rewriting.",
+
+      "remove_azure_storage_configs": true,
+      "_azure_comment": "Drop all spark_conf keys referencing Azure storage (fs.azure.*, spark.hadoop.fs.azure.*, wasb://, abfss://).",
+
+      "remove_aws_configs": true,
+      "_aws_comment": "Drop all spark_conf keys referencing AWS (fs.s3.*, spark.hadoop.fs.s3*, etc.).",
+
+      "inject": {
+        "_comment": "Key-value pairs injected into spark_conf of every all-purpose cluster. Leave empty to inject nothing."
+      }
+    }
+  }
+}
